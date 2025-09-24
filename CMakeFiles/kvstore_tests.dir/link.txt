@@ -1,0 +1,1 @@
+/usr/bin/c++ CMakeFiles/kvstore_tests.dir/tests.cpp.o CMakeFiles/kvstore_tests.dir/kvstore.cpp.o -o kvstore_tests  lib/libgtest_main.a lib/libgtest.a 

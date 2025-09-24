@@ -1,0 +1,1 @@
+/usr/bin/c++ CMakeFiles/kvstore.dir/main.cpp.o CMakeFiles/kvstore.dir/kvstore.cpp.o -o kvstore 

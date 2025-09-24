@@ -1,0 +1,2 @@
+make
+./kvstore_tests

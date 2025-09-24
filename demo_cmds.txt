@@ -1,0 +1,14 @@
+PUT user:1 {"name":"Rish","age":18}
+PUT user:2 {"name":"Daksh","age":19}
+PUTMULTI bio:1
+{"name":"Daksh",
+ "bio":"Line one
+Line two
+Line three"}
+END
+GET user:1
+GET bio:1
+DEL user:2
+GET user:2
+STATS
+EXIT

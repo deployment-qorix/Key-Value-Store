@@ -1,0 +1,7 @@
+PUT user:1 {"name":"Rish","age":18}
+PUT user:2 {"name":"Daksh","age":19}
+GET user:1
+STATS
+DEL user:2
+GET user:2
+EXIT

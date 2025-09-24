@@ -1,0 +1,97 @@
+#include "gtest/gtest.h"
+#include "kvstore.h"
+#include <unistd.h>
+#include <chrono>
+#include <thread>
+
+TEST(KVStoreTest, BasicPutAndGet) {
+    unlink("test.wal"); unlink("test.dat");
+    KVStore store("test.wal", "test.dat", 10000, 0, 0);
+    std::string value;
+    ASSERT_TRUE(store.put("key1", "value1"));
+    ASSERT_TRUE(store.get("key1", value));
+    ASSERT_EQ(value, "value1");
+    ASSERT_FALSE(store.get("nonexistent_key", value));
+}
+
+TEST(KVStoreTest, Deletion) {
+    unlink("test.wal"); unlink("test.dat");
+    KVStore store("test.wal", "test.dat", 10000, 0, 0);
+    std::string value;
+    store.put("key1", "value1");
+    ASSERT_TRUE(store.get("key1", value));
+    ASSERT_TRUE(store.del("key1"));
+    ASSERT_FALSE(store.get("key1", value));
+    ASSERT_FALSE(store.del("nonexistent_key"));
+}
+
+TEST(KVStoreTest, Persistence) {
+    unlink("test.wal"); unlink("test.dat");
+    {
+        KVStore store("test.wal", "test.dat", 10000, 0, 0);
+        store.put("persist_key", "it_survived");
+        store.flush_wal_now();
+    }
+    KVStore recovery_store("test.wal", "test.dat", 10000, 0, 0);
+    std::string value;
+    ASSERT_TRUE(recovery_store.get("persist_key", value));
+    ASSERT_EQ(value, "it_survived");
+}
+
+TEST(KVStoreTest, LruEviction) {
+    unlink("test.wal"); unlink("test.dat");
+    KVStore store("test.wal", "test.dat", 3, 0, 0);
+    std::string value;
+    store.put("a", "1");
+    store.put("b", "2");
+    store.put("c", "3");
+    store.get("a", value);
+    store.put("d", "4");
+    ASSERT_FALSE(store.get("b", value));
+    ASSERT_TRUE(store.get("a", value));
+    ASSERT_TRUE(store.get("c", value));
+    ASSERT_TRUE(store.get("d", value));
+}
+
+TEST(KVStoreTest, Increment) {
+    unlink("test.wal"); unlink("test.dat");
+    KVStore store("test.wal", "test.dat", 10000, 0, 0);
+    auto r1 = store.incr("counter");
+    ASSERT_TRUE(r1.has_value());
+    ASSERT_EQ(*r1, 1);
+    auto r2 = store.incr("counter");
+    ASSERT_TRUE(r2.has_value());
+    ASSERT_EQ(*r2, 2);
+    store.put("non-int", "hello");
+    auto r3 = store.incr("non-int");
+    ASSERT_FALSE(r3.has_value());
+}
+
+TEST(KVStoreTest, DecrementAndAppend) {
+    unlink("test.wal"); unlink("test.dat");
+    KVStore store("test.wal", "test.dat", 10000, 0, 0);
+    store.put("counter", "10");
+    auto r1 = store.decr("counter");
+    ASSERT_TRUE(r1.has_value());
+    ASSERT_EQ(*r1, 9);
+    store.put("mykey", "Hello");
+    auto r2 = store.append("mykey", " World");
+    ASSERT_TRUE(r2.has_value());
+    ASSERT_EQ(*r2, 11);
+    string value;
+    store.get("mykey", value);
+    ASSERT_EQ(value, "Hello World");
+}
+
+TEST(KVStoreTest, Expiration) {
+    unlink("test.wal"); unlink("test.dat");
+    KVStore store("test.wal", "test.dat", 10000, 0, 0);
+    std::string value;
+    store.put("mykey", "myvalue");
+    ASSERT_EQ(store.ttl("mykey"), -1);
+    store.expire("mykey", 1);
+    ASSERT_TRUE(store.ttl("mykey") <= 1 && store.ttl("mykey") >= 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    ASSERT_EQ(store.ttl("mykey"), -2);
+    ASSERT_FALSE(store.get("mykey", value));
+}
